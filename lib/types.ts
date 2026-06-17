@@ -77,3 +77,8 @@ export interface DailySpend {
   spend: number;
   clicks: number;
 }
+
+// CampaignInsight enriquecido com o status da campanha após join no servidor.
+export interface EnrichedCampaignInsight extends CampaignInsight {
+  status?: Campaign["status"];
+}
