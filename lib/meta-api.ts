@@ -107,6 +107,48 @@ const INSIGHT_FIELDS = [
   "actions",
 ].join(",");
 
+// Calcula o intervalo de datas do período anterior equivalente ao preset.
+// Retorna { since, until } no formato YYYY-MM-DD para uso no parâmetro
+// time_range da Graph API.
+export function priorPeriodRange(
+  preset: DatePreset
+): { since: string; until: string } {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  function fmt(d: Date): string {
+    return d.toISOString().split("T")[0];
+  }
+  function daysAgo(n: number): Date {
+    const d = new Date(today);
+    d.setDate(d.getDate() - n);
+    return d;
+  }
+
+  switch (preset) {
+    case "today":
+      return { since: fmt(daysAgo(1)), until: fmt(daysAgo(1)) };
+    case "yesterday":
+      return { since: fmt(daysAgo(2)), until: fmt(daysAgo(2)) };
+    case "last_7d":
+      return { since: fmt(daysAgo(14)), until: fmt(daysAgo(8)) };
+    case "last_14d":
+      return { since: fmt(daysAgo(28)), until: fmt(daysAgo(15)) };
+    case "last_30d":
+      return { since: fmt(daysAgo(60)), until: fmt(daysAgo(31)) };
+    case "this_month": {
+      const first = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+      const last = new Date(today.getFullYear(), today.getMonth(), 0);
+      return { since: fmt(first), until: fmt(last) };
+    }
+    case "last_month": {
+      const first = new Date(today.getFullYear(), today.getMonth() - 2, 1);
+      const last = new Date(today.getFullYear(), today.getMonth() - 1, 0);
+      return { since: fmt(first), until: fmt(last) };
+    }
+  }
+}
+
 // ----------------------------------------------------------
 // FUNÇÕES PÚBLICAS
 // ----------------------------------------------------------
@@ -133,6 +175,31 @@ export async function getAccountOverview(
     fields: "impressions,clicks,spend,reach,ctr,cpc,cpm,actions",
     level: "account",
     date_preset: datePreset,
+  });
+
+  const row: RawInsight = (json.data && json.data[0]) || {};
+  return {
+    spend: Number(row.spend || 0),
+    impressions: Number(row.impressions || 0),
+    clicks: Number(row.clicks || 0),
+    reach: Number(row.reach || 0),
+    ctr: Number(row.ctr || 0),
+    cpc: Number(row.cpc || 0),
+    cpm: Number(row.cpm || 0),
+    conversions: sumConversions(row),
+  };
+}
+
+// Totais agregados da conta para um intervalo de datas explícito.
+// Usado para buscar o período anterior e calcular deltas.
+export async function getAccountOverviewByRange(
+  since: string,
+  until: string
+): Promise<AccountOverview> {
+  const json = await graphFetch(`${AD_ACCOUNT}/insights`, {
+    fields: "impressions,clicks,spend,reach,ctr,cpc,cpm,actions",
+    level: "account",
+    time_range: JSON.stringify({ since, until }),
   });
 
   const row: RawInsight = (json.data && json.data[0]) || {};
