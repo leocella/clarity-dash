@@ -1,7 +1,7 @@
 import { DateRangePicker } from "@/components/DateRangePicker";
 import { CampaignTable } from "@/components/CampaignTable";
-import { getCampaignInsights } from "@/lib/meta-api";
-import type { DatePreset } from "@/lib/types";
+import { getCampaignInsights, getCampaigns } from "@/lib/meta-api";
+import type { DatePreset, EnrichedCampaignInsight } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +12,19 @@ export default async function CampaignsPage({
 }) {
   const period = (searchParams.period as DatePreset) || "last_30d";
 
-  let campaigns, error: string | null = null;
+  let enriched: EnrichedCampaignInsight[] | undefined;
+  let error: string | null = null;
+
   try {
-    campaigns = await getCampaignInsights(period);
+    const [insights, campaignList] = await Promise.all([
+      getCampaignInsights(period),
+      getCampaigns(),
+    ]);
+    const statusMap = new Map(campaignList.map((c) => [c.id, c.status]));
+    enriched = insights.map((c) => ({
+      ...c,
+      status: statusMap.get(c.campaignId),
+    }));
   } catch (e: any) {
     error = e.message;
   }
@@ -37,9 +47,9 @@ export default async function CampaignsPage({
         </div>
       )}
 
-      {campaigns && (
+      {enriched && (
         <div className="mt-6">
-          <CampaignTable data={campaigns} />
+          <CampaignTable data={enriched} />
         </div>
       )}
     </div>
