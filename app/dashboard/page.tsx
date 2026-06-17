@@ -14,9 +14,11 @@ import {
   getAccountOverview,
   getCampaignInsights,
   getDailySpend,
+  getAccountOverviewByRange,
+  priorPeriodRange,
 } from "@/lib/meta-api";
-import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
-import type { DatePreset } from "@/lib/types";
+import { formatCurrency, formatNumber, formatPercent, calcDelta } from "@/lib/format";
+import type { DatePreset, AccountOverview, DailySpend, CampaignInsight } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +28,14 @@ export default async function DashboardPage({
   searchParams: { period?: string };
 }) {
   const period = (searchParams.period as DatePreset) || "last_30d";
+  const { since, until } = priorPeriodRange(period);
 
-  // Busca tudo em paralelo
-  let overview, daily, campaigns, error: string | null = null;
+  let overview: AccountOverview | undefined;
+  let daily: DailySpend[] | undefined;
+  let campaigns: CampaignInsight[] | undefined;
+  let prior: AccountOverview | null = null;
+  let error: string | null = null;
+
   try {
     [overview, daily, campaigns] = await Promise.all([
       getAccountOverview(period),
@@ -37,6 +44,16 @@ export default async function DashboardPage({
     ]);
   } catch (e: any) {
     error = e.message;
+  }
+
+  // Busca separada: se o período anterior falhar (rate limit, etc.),
+  // o dashboard continua funcional sem os badges de variação.
+  if (!error) {
+    try {
+      prior = await getAccountOverviewByRange(since, until);
+    } catch {
+      // silencioso
+    }
   }
 
   return (
@@ -64,31 +81,38 @@ export default async function DashboardPage({
               label="Gasto total"
               value={formatCurrency(overview.spend)}
               icon={DollarSign}
+              delta={prior ? calcDelta(overview.spend, prior.spend) : undefined}
             />
             <MetricCard
               label="Impressões"
               value={formatNumber(overview.impressions)}
               icon={Eye}
+              delta={prior ? calcDelta(overview.impressions, prior.impressions) : undefined}
             />
             <MetricCard
               label="Cliques"
               value={formatNumber(overview.clicks)}
               icon={MousePointerClick}
+              delta={prior ? calcDelta(overview.clicks, prior.clicks) : undefined}
             />
             <MetricCard
               label="CTR"
               value={formatPercent(overview.ctr)}
               icon={Percent}
+              delta={prior ? calcDelta(overview.ctr, prior.ctr) : undefined}
             />
             <MetricCard
               label="CPC"
               value={formatCurrency(overview.cpc)}
               icon={Coins}
+              delta={prior ? calcDelta(overview.cpc, prior.cpc) : undefined}
+              invertColors
             />
             <MetricCard
               label="Conversões"
               value={formatNumber(overview.conversions)}
               icon={Target}
+              delta={prior ? calcDelta(overview.conversions, prior.conversions) : undefined}
             />
           </div>
 
