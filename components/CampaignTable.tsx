@@ -2,18 +2,12 @@
 
 import { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import type { CampaignInsight } from "@/lib/types";
-import {
-  formatCurrency,
-  formatNumber,
-  formatPercent,
-} from "@/lib/format";
+import type { EnrichedCampaignInsight } from "@/lib/types";
+import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
 import clsx from "clsx";
 
-type SortKey = keyof Pick<
-  CampaignInsight,
-  "spend" | "impressions" | "clicks" | "ctr" | "cpc" | "conversions"
->;
+type SortKey = "spend" | "impressions" | "clicks" | "ctr" | "cpc" | "conversions";
+type Tab = "all" | "ACTIVE" | "PAUSED";
 
 const COLUMNS: { key: SortKey | "campaignName"; label: string; numeric: boolean }[] = [
   { key: "campaignName", label: "Campanha", numeric: false },
@@ -25,13 +19,23 @@ const COLUMNS: { key: SortKey | "campaignName"; label: string; numeric: boolean 
   { key: "conversions", label: "Conversões", numeric: true },
 ];
 
-export function CampaignTable({ data }: { data: CampaignInsight[] }) {
+const TABS: { key: Tab; label: string }[] = [
+  { key: "all", label: "Todas" },
+  { key: "ACTIVE", label: "Ativas" },
+  { key: "PAUSED", label: "Pausadas" },
+];
+
+export function CampaignTable({ data }: { data: EnrichedCampaignInsight[] }) {
   const [sortKey, setSortKey] = useState<SortKey>("spend");
   const [desc, setDesc] = useState(true);
+  const [tab, setTab] = useState<Tab>("all");
 
-  const sorted = [...data].sort((a, b) => {
-    const av = a[sortKey];
-    const bv = b[sortKey];
+  const filtered =
+    tab === "all" ? data : data.filter((c) => c.status === tab);
+
+  const sorted = [...filtered].sort((a, b) => {
+    const av = a[sortKey] as number;
+    const bv = b[sortKey] as number;
     return desc ? bv - av : av - bv;
   });
 
@@ -43,27 +47,38 @@ export function CampaignTable({ data }: { data: CampaignInsight[] }) {
     }
   }
 
-  function renderCell(c: CampaignInsight, key: string) {
+  function renderCell(c: EnrichedCampaignInsight, key: string) {
     switch (key) {
-      case "spend":
-        return formatCurrency(c.spend);
-      case "cpc":
-        return formatCurrency(c.cpc);
-      case "impressions":
-        return formatNumber(c.impressions);
-      case "clicks":
-        return formatNumber(c.clicks);
-      case "conversions":
-        return formatNumber(c.conversions);
-      case "ctr":
-        return formatPercent(c.ctr);
-      default:
-        return "";
+      case "spend":       return formatCurrency(c.spend);
+      case "cpc":         return formatCurrency(c.cpc);
+      case "impressions": return formatNumber(c.impressions);
+      case "clicks":      return formatNumber(c.clicks);
+      case "conversions": return formatNumber(c.conversions);
+      case "ctr":         return formatPercent(c.ctr);
+      default:            return "";
     }
   }
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-surface">
+      {/* Abas de filtro por status */}
+      <div className="flex gap-1 border-b border-border px-4 pt-1">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setTab(t.key)}
+            className={clsx(
+              "px-3 py-2.5 text-sm font-medium transition-colors",
+              tab === t.key
+                ? "border-b-2 border-accent text-text-primary"
+                : "text-text-muted hover:text-text-primary"
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
